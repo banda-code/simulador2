@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Simulador de Tiro</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(to bottom, #2b2d42, #1a1b26);
+      color: #edf2f4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    h2 {
+      margin-top: 5px;
+      color: #f4f4f4;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+
+    .simulador-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 50px;
+      margin-top: 30px;
+      justify-content: flex-start;
+      /* Para que todo quede alineado a la izquierda */
+      width: 100%;
+      max-width: 1100px;
+      /* Puedes aumentar para que haya espacio a la izquierda */
+      padding-left: 40px;
+      /* Mueve todo un poco a la derecha dejando más espacio a la izquierda */
+    }
+
+    .logo-pistola {
+      max-width: 200px;
+      /* Más grande */
+      opacity: 1;
+      /* Normal, sin transparencia */
+      filter: none;
+      /* Sin sombra ni efectos */
+      user-select: none;
+      pointer-events: none;
+      transform: scaleX(-1);
+    }
+
+
+    canvas {
+      border: 2px solid #8d99ae;
+      border-radius: 10px;
+      background-color: #ffffff;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+    }
+
+    .logout-btn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background-color: #ef233c;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-decoration: none;
+      box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .logout-btn:hover {
+      background-color: #d90429;
+      transform: scale(1.05);
+    }
+
+    #marcador {
+      margin-top: 15px;
+      background: rgba(0, 255, 0, 0.1);
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 1.2rem;
+      max-width: 600px;
+      text-align: center;
+    }
+
+    @media (max-width: 700px) {
+      .simulador-wrapper {
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .logo-pistola {
+        max-width: 100px;
+      }
+
+      canvas {
+        width: 90vw !important;
+        height: 90vw !important;
+      }
+    }
+
+    #panel-puntos {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 15px 20px;
+      border-radius: 10px;
+      min-width: 200px;
+      font-size: 1rem;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    }
+
+    #panel-puntos h3 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      color: #06d6a0;
+    }
+
+    #panel-puntos p {
+      margin: 8px 0;
+    }
+
+    #tabla-historial {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.9rem;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    #tabla-historial th,
+    #tabla-historial td {
+      border: 1px solid #8d99ae;
+      padding: 5px 8px;
+      text-align: center;
+    }
+
+    #tabla-historial th {
+      background: rgba(255, 255, 255, 0.15);
+      color: #edf2f4;
+    }
+
+    #tabla-historial tr:nth-child(even) {
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    #btn-reset {
+      margin-top: 12px;
+      background: #ef233c;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: background 0.3s ease;
+      width: 100%;
+    }
+
+    #btn-reset:hover {
+      background: #d90429;
+    }
+  </style>
+</head>
+
+<body>
+  <audio id="sonido-disparo" src="/static/sounds/disparo.mp3" preload="auto"></audio>
+  <!-- Botón de cerrar sesión -->
+  <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Cerrar sesión</a>
+
+  <h2 style="text-align: center;">
+    SIMULADOR DE TIRO ARMADA BOLIVIANA<br>
+    <span style="display: block; font-size: 1.2rem; margin-top: 5px;">Pistola 9 mm</span>
+  </h2>
+
+  <div class="simulador-wrapper">
+    <img src="/static/images/pistola.png" alt="Pistola" class="logo-pistola" />
+    <canvas id="tiro" width="500" height="500"></canvas>
+    <!-- 📊 Panel lateral de estadísticas -->
+    <div id="panel-puntos">
+      <h3>📊 Estadísticas</h3>
+      <p id="contador-tiros">Tiros realizados: 0</p>
+      <p id="total-puntos">Total puntos: 0</p>
+      <p id="ultimo-puntos">Último tiro: 0</p>
+      <!-- 📜 Historial de tiros -->
+      <h4>Historial de tiros</h4>
+      <table id="tabla-historial">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Puntos</th>
+            <th>Posición (x,y)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Se van agregando filas con cada tiro -->
+        </tbody>
+      </table>
+      <button id="btn-reset">🔄 Reiniciar marcador</button>
+    </div>
+  </div>
+
+  <div id="marcador"></div>
+
+  <script src="//cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.0/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='js/simulador_tecla.js') }}?v=6"></script>
+
+  <script>
+    (function () {
+      const socket = io();
+      let tiros = 0;
+      let totalPuntos = 0;
+
+      // Canvas
+      const canvas = document.getElementById("tiro");
+      const ctx = canvas.getContext("2d");
+
+      // Imagen de la silueta
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        dibujarBlanco();
+      };
+      img.onerror = () => {
+        console.error(
+          "No se pudo cargar la silueta. Verifica la ruta y el nombre del archivo."
+        );
+      };
+      img.src = "{{ url_for('static', filename='images/silueta.png') }}"; // Asegúrate que exista en static/images
+
+      // Definir zonas de puntaje
+      const zonas = [
+        // Cabeza (círculos)
+        //{ tipo: "ovalo", x: 250, y: 45, width: 90, height: 30, puntos: 12 },
+        // { tipo: "circulo", x: 250, y: 100, radio: 15, puntos: 9 },
+        // { tipo: "circulo", x: 250, y: 100, radio: 10, puntos: 8 },
+        // { tipo: "circulo", x: 250, y: 100, radio: 5, puntos: 7 },
+        // Torso (óvalos)
+        // { tipo: "ovalo", x: 250, y: 250, width: 120, height: 40, puntos: 6 },
+        // { tipo: "ovalo", x: 250, y: 300, width: 120, height: 40, puntos: 5 },
+        // { tipo: "ovalo", x: 250, y: 350, width: 120, height: 40, puntos: 4 },
+        // { tipo: "ovalo", x: 250, y: 400, width: 120, height: 40, puntos: 3 },
+        // { tipo: "ovalo", x: 250, y: 450, width: 120, height: 40, puntos: 2 },
+        // { tipo: "ovalo", x: 250, y: 500, width: 120, height: 40, puntos: 1 },
+        { tipo: "rectangulo", x: 250, y: 316, width: 40, height: 45, radio: 20, puntos: 10 },
+        { tipo: "rectangulo", x: 250, y: 316, width: 100, height: 110, radio: 45, puntos: 10 },
+        { tipo: "rectangulo", x: 250, y: 316, width: 171, height: 176, radio: 67, puntos: 9 },
+        { tipo: "rectangulo", x: 250, y: 316, width: 260, height: 250, radio: 120, puntos: 8 },
+        { tipo: "rectangulo", x: 250, y: 316, width: 355, height: 320, radio: 160, puntos: 7 },
+        // Piernas (rectángulos)
+        { tipo: "rectangulo", x: 250, y: 45, width: 80, height: 30, radio: 12, puntos: 12 },
+        { tipo: "rectangulo", x: 216, y: 75, width: 45, height: 18, radio: 5, puntos: 10 },
+        { tipo: "rectangulo", x: 284, y: 75, width: 45, height: 18, radio: 5, puntos: 10 },
+        { tipo: "rectangulo", x: 250, y: 119, width: 53, height: 20, radio: 5, puntos: 7 },
+      ];
+
+      function dibujarBlanco() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Dibujar silueta
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        // Dibujar zonas de puntaje (opcional visual)
+        // Se han eliminado los circulos y ovalos visuales para que solo se vea la silueta
+
+
+        // esto se tiene que comentar 
+
+        // zonas.forEach((z) => {
+        //   ctx.beginPath();
+        //   if (z.tipo === "circulo") {
+        //     ctx.arc(z.x, z.y, z.radio, 0, Math.PI * 2);
+        //     ctx.fillStyle = "rgba(255,0,0,0.2)";
+        //   } else if (z.tipo === "ovalo") {
+        //     ctx.ellipse(z.x, z.y, z.width / 2, z.height / 2, 0, 0, Math.PI * 2);
+        //     ctx.fillStyle = "rgba(0,0,255,0.15)";
+        //   }
+        //   ctx.fill();
+        //   ctx.stroke();
+        //   ctx.fillStyle = "black";
+        //   ctx.font = "12px Arial";
+        //   ctx.textAlign = "center";
+        //   ctx.textBaseline = "middle";
+        //   ctx.fillText(z.puntos, z.x, z.y);
+
+        //   if (z.tipo === "rectangulo") {
+        //     const r = z.radio;
+        //     ctx.beginPath();
+        //     ctx.moveTo(z.x - z.width / 2 + r, z.y - z.height / 2);
+        //     ctx.lineTo(z.x + z.width / 2 - r, z.y - z.height / 2);
+        //     ctx.quadraticCurveTo(z.x + z.width / 2, z.y - z.height / 2, z.x + z.width / 2, z.y - z.height / 2 + r);
+        //     ctx.lineTo(z.x + z.width / 2, z.y + z.height / 2 - r);
+        //     ctx.quadraticCurveTo(z.x + z.width / 2, z.y + z.height / 2, z.x + z.width / 2 - r, z.y + z.height / 2);
+        //     ctx.lineTo(z.x - z.width / 2 + r, z.y + z.height / 2);
+        //     ctx.quadraticCurveTo(z.x - z.width / 2, z.y + z.height / 2, z.x - z.width / 2, z.y + z.height / 2 - r);
+        //     ctx.lineTo(z.x - z.width / 2, z.y - z.height / 2 + r);
+        //     ctx.quadraticCurveTo(z.x - z.width / 2, z.y - z.height / 2, z.x - z.width / 2 + r, z.y - z.height / 2);
+        //     ctx.closePath();
+
+        //     ctx.fillStyle = "rgba(0,255,0,0.2)";
+        //     ctx.fill();
+        //     ctx.stroke();
+        //     ctx.fillStyle = "black";
+        //     ctx.fillText(z.puntos, z.x, z.y);
+        //   }
+        // });
+
+      }
+
+      function calcularPuntos(x, y) {
+        for (const z of zonas) {
+          if (z.tipo === "circulo") {
+            const dx = x - z.x;
+            const dy = y - z.y;
+            if (Math.sqrt(dx * dx + dy * dy) <= z.radio) return z.puntos;
+          } else if (z.tipo === "ovalo") {
+            const dx = (x - z.x) / (z.width / 2);
+            const dy = (y - z.y) / (z.height / 2);
+            if (dx * dx + dy * dy <= 1) return z.puntos;
+          }
+          if (z.tipo === "rectangulo") {
+            if (
+              x >= z.x - z.width / 2 &&
+              x <= z.x + z.width / 2 &&
+              y >= z.y - z.height / 2 &&
+              y <= z.y + z.height / 2
+            ) return z.puntos;
+          }
+        }
+        return 0;
+      }
+
+      // Evento de disparo desde Socket.IO
+      socket.on("nuevo_disparo", (data) => {
+        const x = data.x;
+        const y = data.y;
+        const puntos = calcularPuntos(x, y);
+
+        // Dibujar disparo
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "red";
+        ctx.fill();
+
+        // Sonido
+        const sonido = document.getElementById("sonido-disparo");
+        sonido.currentTime = 0;
+        sonido.play();
+
+        // Actualizar estadísticas
+        tiros++;
+        totalPuntos += puntos;
+        document.getElementById(
+          "contador-tiros"
+        ).textContent = `Tiros realizados: ${tiros}`;
+        document.getElementById(
+          "total-puntos"
+        ).textContent = `Total puntos: ${totalPuntos}`;
+        document.getElementById(
+          "ultimo-puntos"
+        ).textContent = `Último tiro: ${puntos}`;
+
+        // Agregar al historial
+        const tabla = document.querySelector("#tabla-historial tbody");
+        const fila = document.createElement("tr");
+        fila.innerHTML = `<td>${tiros}</td><td>${puntos}</td><td>(${x},${y})</td>`;
+        tabla.appendChild(fila);
+      });
+
+      // Reiniciar marcador
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        tiros = 0;
+        totalPuntos = 0;
+        document.getElementById("contador-tiros").textContent =
+          "Tiros realizados: 0";
+        document.getElementById("total-puntos").textContent = "Total puntos: 0";
+        document.getElementById("ultimo-puntos").textContent = "Último tiro: 0";
+        document.querySelector("#tabla-historial tbody").innerHTML = "";
+        dibujarBlanco();
+      });
+    })();
+  </script>
+</body>
+
+</html>
